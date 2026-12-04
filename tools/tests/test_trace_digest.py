@@ -1394,6 +1394,17 @@ class IntervalDigestTests(unittest.TestCase):
     def test_window_lines_are_skipped(self):
         self.assertEqual(len(trace_digest.load_intervals(self.path)), 4)
 
+    def test_jsonl_extension_is_case_insensitive(self):
+        expected = trace_digest.digest_intervals(trace_digest.load_intervals(self.path))
+        for suffix in (".jsonl", ".JSONL", ".JsonL"):
+            with self.subTest(suffix=suffix):
+                path = self.path.with_name("capture" + suffix)
+                path.write_bytes(self.path.read_bytes())
+                result = subprocess.run([sys.executable, trace_digest.__file__, str(path), "--json"],
+                                        capture_output=True, text=True, encoding="utf-8", timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), expected)
+
     def test_intervals_symlink_loop_is_reported_without_traceback(self):
         loop = Path(self.directory.name) / "loop.jsonl"
         try:
