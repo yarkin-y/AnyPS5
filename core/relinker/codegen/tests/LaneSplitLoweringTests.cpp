@@ -3,6 +3,7 @@
 #include <codegen/x86/IAmd64OnlyInstructionMatcher.hpp>
 #include <codegen/CodegenException.hpp>
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -231,9 +232,9 @@ void checkStackSource(const Form& form, std::uint8_t dst, std::uint8_t first, in
     for (const auto slot : machine.RedZone) require(slot == LoweringExecution::kSentinel, "a lane split with a source in the red zone overwrote it");
 }
 
-void machineSlot(Bytes& code, std::uint8_t opcode, std::uint8_t reg, int index) {
-    code.insert(code.end(), {static_cast<std::uint8_t>(0x48 | ((reg & 8) >> 1)), opcode, static_cast<std::uint8_t>(0x87 | ((reg & 7) << 3))});
-    const auto displacement = static_cast<std::uint32_t>(512 + index * 8);
+void machineSlot(Bytes& code, std::uint8_t opcode, std::uint8_t reg, int index, std::uint8_t base = 7) {
+    code.insert(code.end(), {static_cast<std::uint8_t>(0x48 | ((reg & 8) >> 1)), opcode, static_cast<std::uint8_t>(0x80 | ((reg & 7) << 3) | base)});
+    const auto displacement = static_cast<std::uint32_t>((base == 7 ? offsetof(VectorExecution::Machine, Memory) : 0) + index * 8);
     for (unsigned shift = 0; shift < 32; shift += 8) code.push_back(static_cast<std::uint8_t>(displacement >> shift));
 }
 
@@ -250,9 +251,10 @@ void checkMask(std::uint8_t dst, std::uint8_t source, const Value& input, std::u
     code.push_back(0x9D);
     code.insert(code.end(), above.begin(), above.end());
     code.insert(code.end(), stub.begin(), stub.end());
-    machineSlot(code, 0x89, dst, 0);
-    machineSlot(code, 0x89, 0, 3);
-    machineSlot(code, 0x8B, dst, 1);
+    const std::uint8_t slotBase = dst == 7 ? 0 : 7;
+    machineSlot(code, 0x89, dst, 0, slotBase);
+    machineSlot(code, 0x89, 0, 3, slotBase);
+    machineSlot(code, 0x8B, dst, 1, slotBase);
     code.insert(code.end(), below.begin(), below.end());
     code.push_back(0x9C);
     machineSlot(code, 0x8F, 0, 2);
@@ -314,11 +316,11 @@ void execution() {
     const std::array<Value, 6> inputs{{initial.Ymm[3], initial.Ymm[11],
         {0x8080808080808080ull, 0x8080808080808080ull, 0, 0}, {0, 0, 0x8080808080808080ull, 0x8080808080808080ull},
         {0x7F7F7F7F7F7F7F7Full, 0x7F7F7F7F7F7F7F7Full, 0x7F7F7F7F7F7F7F7Full, 0x7F7F7F7F7F7F7F7Full}, {0x80ull, 0, 0, 0x8000000000000000ull}}};
-    for (const int dst : {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15})
+    for (std::uint8_t dst = 0; dst < 16; ++dst)
         for (const int source : {0, 7, 14, 15})
             for (const auto& input : inputs)
                 for (const std::uint32_t flags : {0x202u, 0xAD7u})
-                    checkMask(static_cast<std::uint8_t>(dst), static_cast<std::uint8_t>(source), input, flags);
+                    checkMask(dst, static_cast<std::uint8_t>(source), input, flags);
 }
 
 #else
