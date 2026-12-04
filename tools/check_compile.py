@@ -38,7 +38,8 @@ WITH_VALUE = ("-I", "-L", "-F", "-B", "-D", "-U", "-x", "-include", "--include",
               "-include-pch", "-mllvm", "-fprofile-list", "-fprofile-remapping-file", "-fcrash-diagnostics-dir",
               "-fpass-plugin", "-fplugin", "-load", "-fprofile-use", "-fprofile-sample-use", "-fprofile-instr-use")
 WITHOUT_VALUE = (*DROP, *PREPROCESSING, "-S", "-fsyntax-only", "-Werror", "-Wall", "-Wextra",
-                 "-pedantic", "-pedantic-errors", "-pthread", "-pipe", "-v")
+                 "-pedantic", "-pedantic-errors", "-pthread", "-pipe", "-v",
+                 "-fpic", "-fPIC", "-fpie", "-fPIE", "-fno-pic", "-fno-PIC", "-fno-pie", "-fno-PIE")
 JOINED_OPTIONS = ("-I", "-L", "-F", "-B", "-D", "-U", "-O", "-g", "-W")
 FORWARDED_SAFE = ("-fno-spell-checking", "-fno-caret-diagnostics", "-fno-color-diagnostics",
                   "-fno-diagnostics-show-option")

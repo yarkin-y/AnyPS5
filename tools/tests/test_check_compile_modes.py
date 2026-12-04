@@ -409,6 +409,13 @@ class CheckCompileModeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown operand count"):
             check_compile.syntax_arguments(["clang", "-funknown-compilation-dir", "-E", "-c", str(source)], Path.cwd(), source)
 
+    def test_position_independent_code_options_do_not_consume_the_next_mode(self):
+        source = Path("unit.c").resolve()
+        for flag in ("-fpic", "-fPIC", "-fpie", "-fPIE", "-fno-pic", "-fno-PIC", "-fno-pie", "-fno-PIE"):
+            with self.subTest(flag=flag):
+                self.assertEqual(check_compile.syntax_arguments(["cc", flag, "-E", "-c", str(source)], Path.cwd(), source),
+                                 ["cc", "-fsyntax-only", flag, str(source)])
+
     def test_known_one_value_options_accept_mode_named_values(self):
         source = Path("unit.c").resolve()
         self.assertEqual(check_compile.syntax_arguments(
