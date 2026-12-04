@@ -380,6 +380,10 @@ def launcher_prefix(arguments):
         return []
     executable = PureWindowsPath(arguments[0]).stem.lower()
     if executable == "cmake":
+        if arguments[1:3] == ["-E", "time"]:
+            if len(arguments) == 3:
+                raise ValueError("cmake -E time launcher has no command")
+            return arguments[:3]
         if arguments[1:3] != ["-E", "env"]:
             return []
         index = 3

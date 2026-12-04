@@ -148,7 +148,7 @@ class CheckCompileModeTests(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         return result
 
-    def check_modes(self, variants, dependency=False, configure=None, invalid=None, marker="syntax_must_be_checked", compiler_names=("gcc", "clang"), wrap=False, trailing=False):
+    def check_modes(self, variants, dependency=False, configure=None, invalid=None, marker="syntax_must_be_checked", compiler_names=("gcc", "clang"), wrap=False, trailing=False, launcher=()):
         for compiler in self.compilers(compiler_names):
             for flags in variants:
                 for field in ("arguments", "command"):
@@ -175,7 +175,7 @@ class CheckCompileModeTests(unittest.TestCase):
                                                "if sys.argv[2:].count('-fsyntax-only') != 1: sys.exit(78)\n"
                                                "sys.exit(subprocess.run(sys.argv[1:]).returncode)\n", encoding="utf-8")
                             driver = [sys.executable, str(wrapper), compiler]
-                        arguments = [*driver, "-D", "REQUIRED=42", *([] if trailing else extra),
+                        arguments = [*launcher, *driver, "-D", "REQUIRED=42", *([] if trailing else extra),
                                      *compile_flags, str(source), *(extra if trailing else []), "-o", str(object_file)]
                         if dependency:
                             arguments += ["-MF", str(dependency_file)]
@@ -238,6 +238,16 @@ class CheckCompileModeTests(unittest.TestCase):
 
     def test_real_compiler_wrapper_keeps_one_syntax_mode(self):
         self.check_modes((("-fsyntax-only", "-E"),), wrap=True)
+
+    def test_cmake_time_launcher_checks_the_compiler_input(self):
+        cmake = shutil.which("cmake")
+        if cmake is None:
+            self.skipTest("needs CMake")
+        self.check_modes((("-E",),), launcher=(cmake, "-E", "time"))
+
+    def test_cmake_time_requires_a_command(self):
+        with self.assertRaisesRegex(ValueError, "cmake -E time launcher has no command"):
+            check_compile.syntax_arguments(["cmake", "-E", "time"], Path.cwd(), Path("unit.c"))
 
     def test_trailing_preprocessing_mode_still_checks_syntax(self):
         self.check_modes((("-E",),), trailing=True)
