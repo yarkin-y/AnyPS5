@@ -478,6 +478,14 @@ def syntax_arguments(arguments, directory, source):
         if not positional and argument in ("-fdiagnostics-format=json-file", "-fdiagnostics-format=sarif-file"):
             argument = argument.removesuffix("-file") + "-stderr"
         query, separator, value = argument.partition("=")
+        if not positional and query.startswith("-fdump-tree-original-"):
+            modifiers = query.removeprefix("-fdump-tree-original-").split("-")
+            if any(modifier not in ("raw", "details", "lineno", "uid", "address", "slim") for modifier in modifiers):
+                raise ValueError(f"unsupported tree dump modifier in {argument}")
+            if separator and not value:
+                raise ValueError(f"missing operand for {query}")
+            index += 1
+            continue
         if not positional and query in ("-fdiagnostics-set-output", "-fdiagnostics-add-output"):
             scheme, has_parameters, parameters = value.partition(":")
             if scheme == "sarif":

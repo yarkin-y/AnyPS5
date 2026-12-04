@@ -232,7 +232,8 @@ class CheckCompileModeTests(unittest.TestCase):
         variants = (("-aux-info", "function list.aux"), ("-aux-info=function list.aux",),
                     ("-fdump-ada-spec",), ("-fdump-ada-spec-slim",), ("-fdump-go-spec=bindings.go",),
                     ("-fstack-usage",), ("-fcallgraph-info",), ("-fcallgraph-info=su,da",),
-                    ("-fdump-tree-original",), ("-fdump-tree-original=tree dump.txt",))
+                    ("-fdump-tree-original",), ("-fdump-tree-original=tree dump.txt",),
+                    ("-fdump-tree-original-raw",), ("-fdump-tree-original-raw-lineno=tree dump.txt",))
         for flags in variants:
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
