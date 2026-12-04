@@ -113,6 +113,24 @@ class CheckCompileModeTests(unittest.TestCase):
             return [], "#ifndef HEADER_PRESENT\n#error include operand was lost\n#endif\n", ""
         self.check_modes(tuple(("-include", name) for name in names), configure=configure)
 
+    def test_gcc_sarif_destinations_preserve_reports_and_show_errors(self):
+        gcc, = self.compilers(("gcc",))
+        with tempfile.TemporaryDirectory() as directory:
+            probe = subprocess.run([gcc, "-fdiagnostics-add-output=sarif", "-fsyntax-only", "-x", "c", "-"],
+                                   input="", cwd=directory, capture_output=True, text=True)
+            if probe.returncode:
+                self.skipTest("needs GCC with configurable SARIF output")
+        variants = [(f"-fdiagnostics-{action}-output=sarif{destination}",)
+                    for action in ("add", "set") for destination in ("", ":file=existing report.sarif")]
+        self.check_modes(variants, compiler_names=("gcc",))
+
+    def test_unhandled_sarif_parameters_are_reported(self):
+        source = Path("unit.c").resolve()
+        for options in ("file=", "file=report.sarif,version=unknown"):
+            flag = f"-fdiagnostics-set-output=sarif:{options}"
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "unsupported SARIF"):
+                check_compile.syntax_arguments(["gcc", flag, str(source)], source.parent, source)
+
     def test_query_named_include_operand_still_compiles(self):
         self.check_query_named_include_operands(("--version",))
 
@@ -198,7 +216,7 @@ class CheckCompileModeTests(unittest.TestCase):
 
     def test_malformed_auxiliary_options_are_reported(self):
         source = Path("unit.c").resolve()
-        for flag in ("-aux-info", "-aux-info=", "-fdump-go-spec=", "-fcallgraph-info=", "-fcallgraph-info=su,unknown"):
+        for flag in ("-aux-info", "-aux-info=", "-fdump-go-spec=", "-fdump-tree-original=", "-fcallgraph-info=", "-fcallgraph-info=su,unknown"):
             with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "missing operand|unsupported call graph marker"):
                 check_compile.syntax_arguments(["gcc", str(source), flag], source.parent, source)
 
@@ -213,7 +231,8 @@ class CheckCompileModeTests(unittest.TestCase):
             self.skipTest("needs GNU GCC")
         variants = (("-aux-info", "function list.aux"), ("-aux-info=function list.aux",),
                     ("-fdump-ada-spec",), ("-fdump-ada-spec-slim",), ("-fdump-go-spec=bindings.go",),
-                    ("-fstack-usage",), ("-fcallgraph-info",), ("-fcallgraph-info=su,da",))
+                    ("-fstack-usage",), ("-fcallgraph-info",), ("-fcallgraph-info=su,da",),
+                    ("-fdump-tree-original",), ("-fdump-tree-original=tree dump.txt",))
         for flags in variants:
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()

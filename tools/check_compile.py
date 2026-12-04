@@ -18,7 +18,7 @@ CPP =(".cpp", ".cc", ".cxx", ".c")
 HEADERS = (".h", ".hh", ".hpp", ".hxx", ".inc", ".inl", ".ipp", ".tpp")
 DROP = ("-c", "-MD", "-MMD", "-MP", "-fsyntax-only", "-fno-syntax-only", "-save-temps", "--save-temps",
         "-save-temps=cwd", "-save-temps=obj", "--save-temps=cwd", "--save-temps=obj",
-        "-fdump-ada-spec", "-fdump-ada-spec-slim", "-fstack-usage", "-fcallgraph-info")
+        "-fdump-ada-spec", "-fdump-ada-spec-slim", "-fdump-tree-original", "-fstack-usage", "-fcallgraph-info")
 DROP_WITH_VALUE = ("-o", "-MT", "-MF", "-MQ", "-MJ", "-aux-info")
 PREPROCESSING = ("-E", "--preprocess", "-M", "--dependencies", "-MM", "--user-dependencies",
                  "-MG", "--print-missing-file-dependencies", "-P", "--no-line-commands",
@@ -478,7 +478,17 @@ def syntax_arguments(arguments, directory, source):
         if not positional and argument in ("-fdiagnostics-format=json-file", "-fdiagnostics-format=sarif-file"):
             argument = argument.removesuffix("-file") + "-stderr"
         query, separator, value = argument.partition("=")
-        if not positional and separator and query in ("-aux-info", "-fdump-go-spec", "-fcallgraph-info"):
+        if not positional and query in ("-fdiagnostics-set-output", "-fdiagnostics-add-output"):
+            scheme, has_parameters, parameters = value.partition(":")
+            if scheme == "sarif":
+                key, equals, filename = parameters.partition("=")
+                if has_parameters and (key != "file" or not equals or not filename or "," in parameters):
+                    raise ValueError(f"unsupported SARIF output parameters in {argument}")
+                if query == "-fdiagnostics-set-output":
+                    trimmed.append("-fdiagnostics-format=sarif-stderr")
+                index += 1
+                continue
+        if not positional and separator and query in ("-aux-info", "-fdump-go-spec", "-fcallgraph-info", "-fdump-tree-original"):
             if not value:
                 raise ValueError(f"missing operand for {query}")
             if query == "-fcallgraph-info" and any(marker not in ("", "su", "da") for marker in value.split(",")):
