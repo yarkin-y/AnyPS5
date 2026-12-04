@@ -17,8 +17,9 @@ import base_ref
 CPP =(".cpp", ".cc", ".cxx", ".c")
 HEADERS = (".h", ".hh", ".hpp", ".hxx", ".inc", ".inl", ".ipp", ".tpp")
 DROP = ("-c", "-MD", "-MMD", "-MP", "-fsyntax-only", "-fno-syntax-only", "-save-temps", "--save-temps",
-        "-save-temps=cwd", "-save-temps=obj", "--save-temps=cwd", "--save-temps=obj")
-DROP_WITH_VALUE = ("-o", "-MT", "-MF", "-MQ", "-MJ")
+        "-save-temps=cwd", "-save-temps=obj", "--save-temps=cwd", "--save-temps=obj",
+        "-fdump-ada-spec", "-fdump-ada-spec-slim", "-fstack-usage", "-fcallgraph-info")
+DROP_WITH_VALUE = ("-o", "-MT", "-MF", "-MQ", "-MJ", "-aux-info")
 PREPROCESSING = ("-E", "--preprocess", "-M", "--dependencies", "-MM", "--user-dependencies",
                  "-MG", "--print-missing-file-dependencies", "-P", "--no-line-commands",
                  "-C", "-CC", "-dM", "-dD", "-dI")
@@ -476,7 +477,14 @@ def syntax_arguments(arguments, directory, source):
             continue
         if not positional and argument in ("-fdiagnostics-format=json-file", "-fdiagnostics-format=sarif-file"):
             argument = argument.removesuffix("-file") + "-stderr"
-        query, _, value = argument.partition("=")
+        query, separator, value = argument.partition("=")
+        if not positional and separator and query in ("-aux-info", "-fdump-go-spec", "-fcallgraph-info"):
+            if not value:
+                raise ValueError(f"missing operand for {query}")
+            if query == "-fcallgraph-info" and any(marker not in ("", "su", "da") for marker in value.split(",")):
+                raise ValueError(f"unsupported call graph marker in {argument}")
+            index += 1
+            continue
         if query.startswith("--print-"):
             query = query[1:]
         if not positional and (query in DRIVER_QUERIES or (query in ("-mcpu", "-mtune") and value == "help")):

@@ -196,6 +196,45 @@ class CheckCompileModeTests(unittest.TestCase):
     def test_short_preprocessing_mode_reaches_syntax_errors(self):
         self.check_modes((("-E",),))
 
+    def test_malformed_auxiliary_options_are_reported(self):
+        source = Path("unit.c").resolve()
+        for flag in ("-aux-info", "-aux-info=", "-fdump-go-spec=", "-fcallgraph-info=", "-fcallgraph-info=su,unknown"):
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "missing operand|unsupported call graph marker"):
+                check_compile.syntax_arguments(["gcc", str(source), flag], source.parent, source)
+
+    def test_auxiliary_options_still_work_as_include_operands(self):
+        source = Path("unit.c").resolve()
+        result = check_compile.syntax_arguments(["gcc", "-include", "-fstack-usage", "-aux-info", "-E", str(source)], source.parent, source)
+        self.assertEqual(result, ["gcc", "-fsyntax-only", "-include", "-fstack-usage", str(source)])
+
+    def test_gcc_auxiliary_outputs_survive_syntax_checks(self):
+        gcc, = self.compilers(("gcc",))
+        if "clang" in subprocess.check_output([gcc, "--version"], text=True).lower():
+            self.skipTest("needs GNU GCC")
+        variants = (("-aux-info", "function list.aux"), ("-aux-info=function list.aux",),
+                    ("-fdump-ada-spec",), ("-fdump-ada-spec-slim",), ("-fdump-go-spec=bindings.go",),
+                    ("-fstack-usage",), ("-fcallgraph-info",), ("-fcallgraph-info=su,da",))
+        for flags in variants:
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                build = root / "build"
+                build.mkdir()
+                source = root / "unit.c"
+                valid = "int sample(int x) { return x + 1; }\n"
+                source.write_text(valid, encoding="utf-8")
+                control = subprocess.run([gcc, "-fsyntax-only", *flags, str(source)], cwd=build, capture_output=True)
+                self.assertEqual(control.returncode, 0, control.stderr)
+                for path in build.iterdir():
+                    path.write_bytes(b"existing build output\n")
+                arguments = [gcc, *flags, "-c", str(source), "-o", "unit.o"]
+                for field in ("arguments", "command"):
+                    for code, expected in ((valid, 0), ("#error syntax_check_witness\n", 1)):
+                        source.write_text(code, encoding="utf-8")
+                        result = self.run_tool(root, build, source, arguments, field)
+                        self.assertEqual(result.returncode, expected, result.stderr)
+                        if expected:
+                            self.assertIn("syntax_check_witness", result.stderr)
+
     def test_long_preprocessing_mode_reaches_syntax_errors(self):
         self.check_modes((("--preprocess",),))
 
