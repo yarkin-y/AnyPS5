@@ -273,7 +273,10 @@ def text_report(result):
         rate = phase["metrics"].get("presents/10s")
         lines.append(f"{phase['kind']} {phase['index']:<3} {phase['begin_present']:>7} / {settled:>7} / {end:>7}   {reports:<45}  "
                      + ("unfinished" if rate is None else f"{rate:.2f}"))
-    lines.extend(["", f"{'metric':<30} {'A':>10} {'B':>10} {'B-A':>10} {'B/A-1':>8}   " + ("arm vs A of its cycle" if cycled else "B vs neighbouring A") + ": mean +- SE (SD, n)"])
+    arms = {phase["kind"] for phase in result["phases"] if phase["kind"] != "A"}
+    label = next(iter(arms)) if len(arms) == 1 else "arm"
+    pairing = f"{label} vs A of its cycle" if cycled else f"{label} vs neighbouring A"
+    lines.extend(["", f"{'metric':<30} {'A':>10} {label:>10} {label + '-A':>10} {label + '/A-1':>8}   {pairing}: mean +- SE (SD, n)"])
     for row in result["metrics"]:
         spread = row["noise"]
         if spread is None:

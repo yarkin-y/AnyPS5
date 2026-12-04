@@ -648,6 +648,15 @@ class AbRotationTests(unittest.TestCase):
         two, _ = busy_rows(["A", "B"], False, 2, {})
         self.assertIn("B vs neighbouring A", ab_split.text_report(two))
 
+    def test_comparison_headings_match_the_measured_arms(self):
+        for names, label in ((["A", "B"], "B"), (["A", "X"], "X"), (["A", "X", "Y"], "arm")):
+            with self.subTest(names=names):
+                result, _ = busy_rows(names, False, 2, {})
+                header = next(line for line in ab_split.text_report(result).splitlines() if line.startswith("metric "))
+                self.assertEqual(header.split()[:5], ["metric", "A", label, label + "-A", label + "/A-1"])
+                if len(names) == 2:
+                    self.assertIn(label + " vs neighbouring A", header)
+
     def test_log_without_a_header_pairs_the_neighbours(self):
         lines = [line for line in plan_log(["A", "B"], True, 2, {"B": 10.0}) if not line.startswith("[ab] in-run A/B:")]
         rows = {row["metric"]: row for row in ab_split.split(lines)["metrics"]}
