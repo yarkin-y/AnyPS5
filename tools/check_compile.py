@@ -40,7 +40,7 @@ WITH_VALUE = ("-I", "-L", "-F", "-B", "-D", "-U", "-x", "-include", "--include",
 WITHOUT_VALUE = (*DROP, *PREPROCESSING, "-S", "-fsyntax-only", "-Werror", "-Wall", "-Wextra",
                  "-pedantic", "-pedantic-errors", "-pthread", "-pipe", "-v")
 JOINED_OPTIONS = ("-I", "-L", "-F", "-B", "-D", "-U", "-O", "-g", "-W")
-FORWARDED_SAFE = ("-fno-spell-checking", "-fno-caret-diagnostics", "-fno-color-diagnostics",
+FORWARDED_SAFE = ("-undef", "-fno-spell-checking", "-fno-caret-diagnostics", "-fno-color-diagnostics",
                   "-fno-diagnostics-show-option")
 FORWARDED_SAFE_JOINED = ("-D", "-U", "-I", "-F", "-W", "-include", "--include", "-imacros", "--imacros",
                          "-isystem", "-iquote", "-idirafter", "-isysroot")
@@ -362,6 +362,8 @@ def preprocessor_arguments(argument):
                       "--print-missing-file-dependencies") or option.startswith(("-MF", "-MT", "-MQ")):
             continue
         kept.append(option)
+        if option == "-undef":
+            continue
         if option in ("-D", "-U", "-I", "-F", "-include", "--include", "-imacros", "--imacros",
                       "-isystem", "-iquote", "-idirafter", "-isysroot", "-iprefix", "-iwithprefix",
                       "-iwithprefixbefore", "-isystem-after", "-iframework", "--define-macro",

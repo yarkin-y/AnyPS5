@@ -346,6 +346,11 @@ class CheckCompileModeTests(unittest.TestCase):
     def test_forwarded_macro_options_are_preserved(self):
         self.check_modes((("-Wp,-DOTHER=1,-UUNUSED",),))
 
+    def test_forwarded_undef_preserves_the_preprocessor_environment(self):
+        def configure(root, build, source):
+            return [], "#ifdef __GNUC__\n#error compiler macros still defined\n#endif\n", ""
+        self.check_modes((("-Wp,-undef",), ("-Xpreprocessor", "-undef")), configure=configure)
+
     def test_forwarded_include_operands_can_look_like_modes(self):
         def configure(root, build, source):
             directory = build / "-E"
